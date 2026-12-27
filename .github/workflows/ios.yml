@@ -20,7 +20,7 @@ jobs:
         run: |
           xcodebuild \
             -project ios/HealthPlanExporter.xcodeproj \
-            -target HealthPlanExporter \
+            -scheme HealthPlanExporter \
             -configuration Debug \
             -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
