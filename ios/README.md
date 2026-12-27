@@ -61,7 +61,7 @@ iOS does not let an app run at an exact time in the background. The app uses two
 1. **Best-effort background refresh** — it asks iOS to run around 07:00 and exports yesterday's data when it can. iOS decides the actual time, and the phone must be unlocked for HealthKit reads.
 2. **Shortcut automation (reliable)** — the app exposes an **Export Health Data** App Intent. Create a Shortcuts automation at 07:00 → **Run Immediately** → add **Export Health Data** from this app.
 
-The app also exports on open if **Export when I open the app** is on.
+The app also exports on open if **Export when I open the app** is on. Run the app once first to grant Health access and choose the folder; the App Intent cannot show the Health permission sheet on its own.
 
 ## Permissions
 
