@@ -68,6 +68,7 @@ actor HealthExporter {
             throw ExportError.healthDataUnavailable
         }
 
+        let store = self.store
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             store.requestAuthorization(toShare: [], read: Self.readTypes) { success, error in
                 if let error {
