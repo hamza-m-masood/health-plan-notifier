@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="ios/HealthPlanExporter/Assets.xcassets/AppIcon.appiconset/AppIcon.png" alt="Health Plan Exporter app icon" width="140" />
+</p>
+
 # health-plan-notifier
 
 Turn daily Apple Health notes into a short, adjusted morning training brief.

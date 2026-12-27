@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="HealthPlanExporter/Assets.xcassets/AppIcon.appiconset/AppIcon.png" alt="Health Plan Exporter app icon" width="140" />
+</p>
+
 # Health Plan Exporter (iOS)
 
 A small SwiftUI app that reads Apple Health and writes a daily Markdown note into an Obsidian vault folder that is visible in the Files app. It is the native alternative to a Shortcut when you want more than the subset of health metrics Shortcuts can read.
