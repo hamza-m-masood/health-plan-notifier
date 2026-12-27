@@ -4,6 +4,10 @@ Turn daily Apple Health notes into a short, adjusted morning training brief.
 
 This is the small piece of code behind a scheduled notification: a pre-run script reads the latest daily health note from a private GitHub repo, works out today's session in a conservative Couch-to-5K plan, and emits structured JSON that an agent or a simple template can turn into a push notification, email, or note.
 
+## iOS app
+
+The `ios/` folder contains a native SwiftUI app, **Health Plan Exporter**. It reads Apple Health and writes the same daily Markdown notes into an Obsidian folder visible in the Files app. It can run from a Shortcuts automation through its **Export Health Data** App Intent. See [`ios/README.md`](ios/README.md) for build and setup instructions.
+
 ## What it reads
 
 Daily Markdown notes named `YYYY-MM-DD.md` with YAML frontmatter such as:

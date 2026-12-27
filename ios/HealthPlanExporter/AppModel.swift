@@ -1,0 +1,94 @@
+import Foundation
+import SwiftUI
+
+@MainActor
+final class AppModel: ObservableObject {
+    @Published var folderName: String?
+    @Published var healthRequested: Bool
+    @Published var autoExportOnOpen: Bool {
+        didSet { UserDefaults.standard.set(autoExportOnOpen, forKey: "autoExportOnOpen") }
+    }
+    @Published var isRequesting = false
+    @Published var isExporting = false
+    @Published var statusMessage: String?
+    @Published var statusError: String?
+    @Published var lastOutcome: ExportOutcome?
+
+    private let healthRequestedKey = "healthRequested"
+
+    init() {
+        folderName = ExportFolderStore.folderName
+        healthRequested = UserDefaults.standard.bool(forKey: healthRequestedKey)
+        if UserDefaults.standard.object(forKey: "autoExportOnOpen") == nil {
+            autoExportOnOpen = true
+        } else {
+            autoExportOnOpen = UserDefaults.standard.bool(forKey: "autoExportOnOpen")
+        }
+    }
+
+    var hasFolder: Bool { folderName != nil }
+
+    func onAppear() {
+        AppDelegate.scheduleNextRefresh()
+        guard autoExportOnOpen, healthRequested, hasFolder, !isExporting else { return }
+        Task { await exportYesterday(showErrors: false) }
+    }
+
+    func handleFolderSelection(_ result: Result<[URL], Error>) {
+        switch result {
+        case .success(let urls):
+            guard let url = urls.first else { return }
+            do {
+                try ExportFolderStore.save(url)
+                folderName = url.lastPathComponent
+                statusError = nil
+                statusMessage = "Folder set to \(url.lastPathComponent)."
+            } catch {
+                statusError = error.localizedDescription
+            }
+        case .failure(let error):
+            if (error as NSError).code != NSUserCancelledError {
+                statusError = error.localizedDescription
+            }
+        }
+    }
+
+    func requestHealthAccess() async {
+        guard !isRequesting else { return }
+        isRequesting = true
+        defer { isRequesting = false }
+
+        do {
+            try await HealthExporter.shared.requestAuthorization()
+            healthRequested = true
+            UserDefaults.standard.set(true, forKey: healthRequestedKey)
+            statusError = nil
+            statusMessage = "Health access requested. If metrics are missing, check Settings → Health → Data Access & Devices."
+            if autoExportOnOpen, hasFolder {
+                await exportYesterday(showErrors: false)
+            }
+        } catch {
+            statusError = error.localizedDescription
+        }
+    }
+
+    func exportYesterday(showErrors: Bool = true) async {
+        guard !isExporting else { return }
+        isExporting = true
+        defer { isExporting = false }
+
+        do {
+            let folder = try ExportFolderStore.resolve()
+            defer { folder.stopAccessingSecurityScopedResource() }
+
+            let day = Calendar.current.date(byAdding: .day, value: -1, to: Date()) ?? Date()
+            let outcome = try await HealthExporter.shared.export(day: day, folder: folder)
+            lastOutcome = outcome
+            statusError = nil
+            statusMessage = "Saved \(outcome.filename) — \(outcome.summary)"
+            AppDelegate.scheduleNextRefresh()
+        } catch {
+            statusError = showErrors ? error.localizedDescription : nil
+        }
+    }
+}
