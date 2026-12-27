@@ -8,6 +8,10 @@ A small SwiftUI app that reads Apple Health and writes daily Markdown notes into
 
 Read-only. No account, no server, no analytics.
 
+<p align="center">
+  <img src="../docs/screenshot.png" alt="Health Plan Exporter setup screen" width="260" />
+</p>
+
 ## What it writes
 
 One file per day, named `YYYY-MM-DD.md`, in the folder you choose. The note uses the `healthmd.health_data` schema and includes:
