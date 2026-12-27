@@ -63,7 +63,7 @@ struct ContentView: View {
                         .foregroundStyle(.white.opacity(0.82))
                 }
             }
-            Text("A small, local exporter for the numbers your morning training plan uses. No account, no cloud.")
+            Text("A small, local exporter for all the Apple Health data you want in your Obsidian vault. No account, no cloud.")
                 .font(.footnote)
                 .foregroundStyle(.white.opacity(0.86))
         }
@@ -118,7 +118,7 @@ struct ContentView: View {
                         Text(model.healthRequested ? "Health access requested" : "Request Health access")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
-                        Text(model.healthRequested ? "Re-run if you change permissions" : "Sleep, heart, oxygen, activity and VO₂ max")
+                        Text(model.healthRequested ? "Re-run if you change permissions" : "All supported HealthKit metrics and workouts")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
