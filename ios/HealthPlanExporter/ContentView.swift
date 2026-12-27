@@ -94,7 +94,7 @@ struct ContentView: View {
                         Text(model.folderName ?? "Choose health-data folder")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
-                        Text(model.hasFolder ? "Tap to change the vault folder" : "Pick the folder visible in Files")
+                        Text(model.hasFolder ? "Tap to change the vault folder" : "Pick a local folder in Files (not iCloud Drive)")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -255,10 +255,15 @@ struct ContentView: View {
     }
 
     private var footnote: some View {
-        Text("The iPhone must be unlocked when the export runs; Apple encrypts Health data while locked. This app is read-only and makes no network requests.")
-            .font(.caption2)
-            .foregroundStyle(.tertiary)
-            .padding(.horizontal, 4)
+        VStack(alignment: .leading, spacing: 8) {
+            Text("The iPhone must be unlocked when the export runs; Apple encrypts Health data while locked. This app is read-only and makes no network requests.")
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+            Link("Privacy policy", destination: URL(string: "https://hamza-m-masood.github.io/health-plan-notifier/privacy.html")!)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(accent)
+        }
+        .padding(.horizontal, 4)
     }
 }
 

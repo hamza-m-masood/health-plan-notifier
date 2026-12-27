@@ -14,6 +14,7 @@
 		67F49D435A961232836B5237 /* HealthPlanExporterApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF72D4500B2E2AD12872F4AF /* HealthPlanExporterApp.swift */; };
 		8AE05F01C3515CB5FD36C6DD /* ExportFolderStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FBF9E8289767A9980D61460 /* ExportFolderStore.swift */; };
 		A8E60D28ECABC0910468CD6C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1A16721BCE0A8DCE1A661547 /* Assets.xcassets */; };
+		5D3A9C7E2B1F4A6089C0D1E2 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 9E8D7C6B5A4F3E2D1C0B9A87 /* PrivacyInfo.xcprivacy */; };
 		B23882B4726186574388378B /* HealthUnits.swift in Sources */ = {isa = PBXBuildFile; fileRef = A07529589B6C30B2C1566672 /* HealthUnits.swift */; };
 		BCA027B94022B8B5347ECDFC /* MetricCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E4A0CFE324CDE2F7A2A3784 /* MetricCatalog.swift */; };
 		F5B4EF49F2AE65A55E9C397D /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D0ABF10077ADBD92C8FC4B1 /* AppDelegate.swift */; };
@@ -31,6 +32,7 @@
 		A478D2F4CFAE5A48D9C5183E /* HealthPlanExporter.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = HealthPlanExporter.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		ABBC1078694034FD8CB01497 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		BFD39AA445BACBB733902E54 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		9E8D7C6B5A4F3E2D1C0B9A87 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		C3441A548FE49D0085E34AC5 /* HealthPlanExporter.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = HealthPlanExporter.entitlements; sourceTree = "<group>"; };
 		DF72D4500B2E2AD12872F4AF /* HealthPlanExporterApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthPlanExporterApp.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -59,6 +61,7 @@
 				A07529589B6C30B2C1566672 /* HealthUnits.swift */,
 				BFD39AA445BACBB733902E54 /* Info.plist */,
 				8E4A0CFE324CDE2F7A2A3784 /* MetricCatalog.swift */,
+				9E8D7C6B5A4F3E2D1C0B9A87 /* PrivacyInfo.xcprivacy */,
 			);
 			path = HealthPlanExporter;
 			sourceTree = "<group>";
@@ -132,6 +135,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A8E60D28ECABC0910468CD6C /* Assets.xcassets in Resources */,
+				5D3A9C7E2B1F4A6089C0D1E2 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -165,7 +169,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				INFOPLIST_FILE = HealthPlanExporter/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Health Plan Exporter";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Health Plan Exporter reads your Apple Health data to write a daily Markdown summary into the folder you choose.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Health Plan Exporter reads the Apple Health data types you approve and writes them as daily Markdown notes into the local folder you choose. Health data stays on your iPhone.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -189,7 +193,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				INFOPLIST_FILE = HealthPlanExporter/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Health Plan Exporter";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Health Plan Exporter reads your Apple Health data to write a daily Markdown summary into the folder you choose.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Health Plan Exporter reads the Apple Health data types you approve and writes them as daily Markdown notes into the local folder you choose. Health data stays on your iPhone.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

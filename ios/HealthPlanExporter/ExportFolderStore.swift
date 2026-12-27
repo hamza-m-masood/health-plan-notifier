@@ -5,6 +5,7 @@ enum ExportError: LocalizedError {
     case authorizationFailed
     case noFolder
     case folderAccessDenied
+    case iCloudFolderUnsupported
     case noHealthData
     case writeFailed(String)
 
@@ -18,6 +19,8 @@ enum ExportError: LocalizedError {
             return "Choose the health-data folder inside your Obsidian vault first."
         case .folderAccessDenied:
             return "Could not access the chosen folder. Choose it again in the app."
+        case .iCloudFolderUnsupported:
+            return "Choose a folder on this iPhone, not in iCloud Drive. Apple’s rules do not allow health data to be stored in iCloud."
         case .noHealthData:
             return "No Apple Health data was found for that day. Check Health permissions."
         case .writeFailed(let message):
@@ -37,6 +40,10 @@ enum ExportFolderStore {
     static func save(_ url: URL) throws {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+
+        if isICloud(url) {
+            throw ExportError.iCloudFolderUnsupported
+        }
 
         let bookmark = try url.bookmarkData(
             options: [.minimalBookmark],
@@ -59,10 +66,23 @@ enum ExportFolderStore {
             relativeTo: nil,
             bookmarkDataIsStale: &stale
         )
-        guard url.startAccessingSecurityScopedResource() else {
+        let scoped = url.startAccessingSecurityScopedResource()
+        if isICloud(url) {
+            if scoped { url.stopAccessingSecurityScopedResource() }
+            throw ExportError.iCloudFolderUnsupported
+        }
+        guard scoped else {
             throw ExportError.folderAccessDenied
         }
         return url
+    }
+
+    private static func isICloud(_ url: URL) -> Bool {
+        if let values = try? url.resourceValues(forKeys: [.isUbiquitousItemKey]),
+           values.isUbiquitousItem == true {
+            return true
+        }
+        return url.path.contains("/Mobile Documents/com~apple~CloudDocs/")
     }
 
     static func clear() {

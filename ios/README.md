@@ -54,7 +54,7 @@ You need **Xcode** (not only Command Line Tools), an iPhone on iOS 17+, and a fr
 
 The free Personal Team profile expires after 7 days. Re-run from Xcode to reinstall, or use a paid Apple Developer account ($99/year) for a one-year profile.
 
-If Xcode's free Personal Team rejects the `com.apple.developer.healthkit.background-delivery` entitlement, remove that one key from `HealthPlanExporter.entitlements` and rebuild. HealthKit reads and the Shortcut action still work; only the best-effort background refresh is lost.
+HealthKit reads and the Shortcut action work without the background-refresh entitlement; the app uses `BGAppRefreshTask` only as a best-effort fallback.
 
 ## Scheduling
 
@@ -88,10 +88,11 @@ ios/
     HealthUnits.swift               # HealthKit unit mapping
     ExportFolderStore.swift         # security-scoped folder bookmark
     ExportHealthIntent.swift        # Shortcuts / App Intents action
+    PrivacyInfo.xcprivacy           # required-reason API privacy manifest
     HealthPlanExporter.entitlements # HealthKit
     Assets.xcassets                 # icon + accent colour
 ```
 
 ## Privacy
 
-This repository contains no health data, no Apple ID, no team ID, and no tokens. The app has no networking. The `config.json` used by the Python notifier is local and gitignored.
+This repository contains no health data, no Apple ID, no team ID, and no tokens. The app has no networking, rejects iCloud Drive folders, and writes only to a local “On My iPhone” folder. See [`PRIVACY.md`](../PRIVACY.md) and the [hosted privacy policy](https://hamza-m-masood.github.io/health-plan-notifier/privacy.html). The `config.json` used by the Python notifier is local and gitignored.

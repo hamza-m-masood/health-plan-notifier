@@ -74,6 +74,8 @@ Select the **HealthPlanExporter** target, choose your Personal Team under **Sign
 
 Free Personal Team builds expire after 7 days. A paid Apple Developer account gives a one-year profile.
 
+App Store submission copy, review notes and checklist: [`APP_STORE.md`](APP_STORE.md).
+
 ## Companion: daily plan notifier
 
 `health_plan_daily.py` reads the latest daily note from a private GitHub repo, produces today's session in a conservative Couch-to-5K progression, and emits JSON for a morning brief. It has no third-party dependencies.
@@ -92,6 +94,8 @@ python3 health_plan_daily.py
 - No health data, Apple ID, team ID, or tokens are in this repository.
 - `config.json`, `.env`, generated output and Xcode user data are gitignored.
 - The app has no networking; the Python notifier reads one private repo with a fine-grained read-only token.
+- The app only writes to a local “On My iPhone” folder; iCloud Drive folders are rejected.
+- [Privacy policy](https://hamza-m-masood.github.io/health-plan-notifier/privacy.html) · [PRIVACY.md](PRIVACY.md)
 - This is not medical advice.
 
 ## License

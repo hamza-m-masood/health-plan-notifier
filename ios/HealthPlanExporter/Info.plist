@@ -24,8 +24,10 @@
 	<string>1.0</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Health Plan Exporter reads your Apple Health data to write a daily Markdown summary into the folder you choose.</string>
+	<string>Health Plan Exporter reads the Apple Health data types you approve and writes them as daily Markdown notes into the local folder you choose. Health data stays on your iPhone.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

@@ -29,6 +29,9 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             build
 
+      - name: Verify privacy manifest is bundled
+        run: test -f build/Build/Products/Debug-iphonesimulator/HealthPlanExporter.app/PrivacyInfo.xcprivacy
+
       - name: Capture simulator screenshot
         run: |
           set -e
