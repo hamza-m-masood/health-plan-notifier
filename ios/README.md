@@ -1,6 +1,8 @@
 # Health Plan Exporter (iOS)
 
-A small SwiftUI app that reads Apple Health and writes a daily Markdown note into an Obsidian vault folder that is visible in the Files app. It is the native alternative to a Shortcut when you want the full set of health metrics, not just the subset Shortcuts can read.
+A small SwiftUI app that reads Apple Health and writes a daily Markdown note into an Obsidian vault folder that is visible in the Files app. It is the native alternative to a Shortcut when you want more than the subset of health metrics Shortcuts can read.
+
+It is not a byte-for-byte clone of Health.md. It writes the fields used by the training-plan notifier: sleep, resting heart rate, HRV, blood oxygen, respiratory rate, steps, active energy, exercise minutes, walking/running distance and VO₂ max.
 
 Read-only. No account, no server, no analytics.
 
