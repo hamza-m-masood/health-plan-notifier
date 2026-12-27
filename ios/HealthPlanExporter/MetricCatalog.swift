@@ -298,7 +298,7 @@ enum MetricCatalog {
         .init(identifier: .underwaterDepth, fields: [
                 .init(key: "underwater_depth_m", unit: "m", aggregation: "discreteMax", category: "Other", displayName: "Underwater Depth"),
         ]),
-        .init(identifier: .uVExposure, fields: [
+        .init(identifier: .uvExposure, fields: [
                 .init(key: "uv_exposure", unit: "", aggregation: "discreteMax", category: "Other", displayName: "UV Exposure"),
         ]),
         .init(identifier: .dietaryVitaminA, fields: [
