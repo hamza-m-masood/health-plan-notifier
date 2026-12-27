@@ -38,7 +38,7 @@ jobs:
           xcrun simctl bootstatus "$DEVICE" -b
           xcrun simctl install "$DEVICE" build/Build/Products/Debug-iphonesimulator/HealthPlanExporter.app
           xcrun simctl launch "$DEVICE" dev.hamzamasood.healthplanexporter
-          sleep 4
+          sleep 15
           xcrun simctl io "$DEVICE" screenshot ios-screenshot.png
 
       - name: Upload screenshot artifact
