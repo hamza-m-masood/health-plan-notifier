@@ -2,110 +2,98 @@
   <img src="ios/HealthPlanExporter/Assets.xcassets/AppIcon.appiconset/AppIcon.png" alt="Health Plan Exporter app icon" width="140" />
 </p>
 
-# health-plan-notifier
+<h1 align="center">Health Plan Exporter</h1>
 
-Turn daily Apple Health notes into a short, adjusted morning training brief.
+<p align="center"><strong>Apple Health → Obsidian, in plain Markdown. On-device.</strong></p>
 
-This is the small piece of code behind a scheduled notification: a pre-run script reads the latest daily health note from a private GitHub repo, works out today's session in a conservative Couch-to-5K plan, and emits structured JSON that an agent or a simple template can turn into a push notification, email, or note.
+<p align="center">
+  <a href="https://github.com/hamza-m-masood/health-plan-notifier/actions/workflows/ios.yml"><img src="https://github.com/hamza-m-masood/health-plan-notifier/actions/workflows/ios.yml/badge.svg?branch=main" alt="iOS build status" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license" /></a>
+</p>
 
-## iOS app
+A native SwiftUI app that exports Apple Health into daily Markdown notes in an Obsidian folder you choose. It reads **131 quantity metrics and 57 category metrics** from the Health.md dictionary, plus workout summaries, and can backfill every day with data from Apple Health's 2014 launch to yesterday.
 
-The `ios/` folder contains a native SwiftUI app, **Health Plan Exporter**. It reads Apple Health and writes daily Markdown notes in the same schema into an Obsidian folder visible in the Files app — all 131 quantity and 57 category metrics from the Health.md dictionary, plus workout summaries, with a **Full History** backfill from Apple Health's 2014 launch to yesterday. It can run from a Shortcuts automation through its **Export Health Data** App Intent. See [`ios/README.md`](ios/README.md) for build and setup instructions. A GitHub Actions workflow builds the app for the iOS Simulator on every push that touches `ios/`.
+It started as the data source for a daily 5K training brief; the repo still contains that Python notifier. The **iOS exporter** is the main project.
 
-## What it reads
+<p align="center">
+  <img src="docs/screenshot.png" alt="Health Plan Exporter setup screen" width="280" />
+</p>
 
-Daily Markdown notes named `YYYY-MM-DD.md` with YAML frontmatter such as:
+## Why it exists
 
-```yaml
----
-schema: healthmd.health_data
-date: 2027-01-03
-sleep_total_hours: 7.2
-resting_heart_rate: 58
-hrv_ms: 42
-blood_oxygen: 98
-steps: 8421
----
+Apple Health is a good store and a poor notebook. I wanted my own data in plain Markdown beside everything else — searchable, queryable, and not locked inside another app or a subscription.
+
+The app is read-only. It has no account, no server, no analytics, and no network code. The note stays on the iPhone in a folder you pick from Files.
+
+## What it exports
+
+- **Quantity metrics** — activity, heart, sleep-adjacent metrics, body measurements, nutrition, vitamins, minerals, respiratory, mobility, hearing, cycling, and more
+- **Category metrics** — sleep stages, stand hours, mindfulness, symptoms, and reproductive-health categories
+- **Workouts** — count, minutes, calories, distance, heart rate, power, cadence and running-form metrics when HealthKit has them
+
+Every note uses the `healthmd.health_data` schema and keeps the plan notifier's original keys: `sleep_total_hours`, `resting_heart_rate`, `hrv_ms`, `blood_oxygen`, `steps`, `exercise_minutes`, `walking_running_km`, `vo2_max`.
+
+It does not export ECG waveforms, clinical records, medications, State of Mind, GPX routes, or raw sample-level data. Those need separate HealthKit APIs, entitlements, or Apple's full Health export.
+
+## Full history
+
+**Export Full History** backfills from **1 September 2014** to yesterday:
+
+1. It asks for the full Health permission set.
+2. Queries each metric type over the whole range.
+3. Writes one `YYYY-MM-DD.md` per day that has data.
+4. Skips empty days and overwrites existing notes for days with data.
+
+It can take several minutes, shows progress in the app, and must stay in the foreground. A metric type you have not granted, or that is unavailable, is skipped rather than aborting the export.
+
+## How it is put together
+
+- **SwiftUI** app with a security-scoped folder bookmark for a Files-visible Obsidian vault
+- **HealthKit** queries through `HKStatisticsCollectionQueryDescriptor` for daily sums/averages/min/max and raw sample queries for latest-value metrics
+- **Sleep** stages merged across sources so overlapping iPhone/Watch samples are not counted twice
+- **Workouts** queried through `HKWorkout.statistics(for:)`
+- **App Intent** (`Export Health Data`) for a 07:00 Shortcuts automation; `BGAppRefreshTask` is best-effort fallback
+- **Build** with XcodeGen (`ios/project.yml`); GitHub Actions builds the simulator target and captures the screenshot above
+
+The full iOS build and setup notes are in [`ios/README.md`](ios/README.md).
+
+## Quick start
+
+```bash
+git clone https://github.com/hamza-m-masood/health-plan-notifier.git
+cd health-plan-notifier/ios
+open HealthPlanExporter.xcodeproj
 ```
 
-It checks both `health-data/` and the repository root, so it works whether an exporter writes into a folder or drops files at the top level. The Health.md export format is a convenient source; any exporter that produces the same frontmatter works.
+Select the **HealthPlanExporter** target, choose your Personal Team under **Signing & Capabilities**, connect your iPhone, and press **Run**. On the iPhone:
 
-Fields used: `sleep_total_hours`, `resting_heart_rate`, `hrv_ms`, `blood_oxygen`, `steps`, `exercise_minutes`, `walking_running_km`, `vo2_max`.
+1. **Choose health-data folder** → pick `health-data` in your Obsidian vault
+2. **Request Health access** → allow the categories
+3. **Export Yesterday Now** for one day, or **Export Full History** for the backfill
+4. Optional: Shortcuts automation at 07:00 → **Export Health Data**
 
-It reads through the GitHub Contents API, so the health repo stays private. A token with read access is required.
+Free Personal Team builds expire after 7 days. A paid Apple Developer account gives a one-year profile.
 
-## The plan
+## Companion: daily plan notifier
 
-The calendar is anchored by `week0_start` in `config.json`:
-
-- **Week 0** — three 20–30 minute easy walks (Mon/Wed/Sat), plus a GP review reminder.
-- **Weeks 1–12** — conservative run/walk progression: 6 × 45 sec jog in week 1, building to 30 minutes continuous in week 12.
-- **Weeks 13–16** — four-week bridge: two 20–25 minute easy runs plus a longer Saturday run (33, 36, 40, 45 minutes or 5K).
-- **After week 16** — maintenance: two or three easy 20–30 minute runs a week.
-
-Run days are Mon/Wed/Sat; Tue/Thu are optional walks/strength; Fri/Sun are rest.
-
-## Readiness adjustments
-
-The script compares the latest note with the previous seven days:
-
-| Signal | Result |
-|---|---|
-| Sleep under 6h | `caution` — keep it very easy; walk if groggy |
-| Sleep under 5h | `downgrade` — walk or rest instead of the run |
-| Resting HR ≥ 100 bpm, or > 7-day average + 10 bpm | `downgrade` |
-| SpO2 < 92% | `downgrade` |
-| HRV < 75% of the 7-day average | `caution` |
-| Latest note more than 2 days old | `caution` with a stale-data note |
-| No data / API error | `unknown`; the output says the data is unavailable |
-
-These are conservative heuristics, not a medical device; the code makes no diagnosis. The prompt template adds a short safety line, and the user should keep their clinician's guidance ahead of the readiness score.
-
-## Setup
-
-Requires Python 3.10+; there are no third-party dependencies.
+`health_plan_daily.py` reads the latest daily note from a private GitHub repo, produces today's session in a conservative Couch-to-5K progression, and emits JSON for a morning brief. It has no third-party dependencies.
 
 ```bash
 cp config.example.json config.json
 # edit repo, timezone and week0_start
-
 export GITHUB_TOKEN=github_pat_...
 python3 health_plan_daily.py
 ```
 
-Create a fine-grained token limited to **Contents: Read** on the one private health-data repo. Do not commit `config.json`, `.env`, or generated output.
-
-## Output
-
-```json
-{
-  "today": "2027-01-04",
-  "weekday": "Mon",
-  "plan": {
-    "week": "Week 1",
-    "type": "run",
-    "session": "6 × 45 sec jog / 90 sec walk — 5-min walk warm-up and cool-down"
-  },
-  "health": {
-    "date": "2027-01-03",
-    "sleep_text": "7h 12m",
-    "resting_hr": 58.0,
-    "hrv_ms": 42.0
-  },
-  "readiness": "ok",
-  "adjustment": "Readiness OK — keep it conversational."
-}
-```
-
-## Scheduled notification
-
-Run the script from a scheduler at the desired morning time, feed its stdout to an agent or template, and deliver the result. `prompts/daily-brief.md` contains a compact five-line prompt for that final formatting step.
-
-If your scheduler cannot pass environment variables, point `HEALTH_PLAN_CONFIG` at a config file outside the repo. The scheduler only needs three things: Python, the script, and `GITHUB_TOKEN` in the environment.
+`prompts/daily-brief.md` is the five-line formatting prompt used for the notification. The script reads `health-data/` and falls back to the repo root, so it works with the app's output.
 
 ## Privacy
 
-- Health data stays in your private repo; this public repo contains no health data, names or tokens.
-- `config.json`, `.env`, `__pycache__/` and generated output are gitignored.
-- Use a fine-grained token scoped to a single repo.
-- This is not medical advice; keep your clinician's guidance ahead of the readiness heuristics.
+- No health data, Apple ID, team ID, or tokens are in this repository.
+- `config.json`, `.env`, generated output and Xcode user data are gitignored.
+- The app has no networking; the Python notifier reads one private repo with a fine-grained read-only token.
+- This is not medical advice.
+
+## License
+
+MIT — see [`LICENSE`](LICENSE).

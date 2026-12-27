@@ -24,6 +24,25 @@ jobs:
             -configuration Debug \
             -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             build
+
+      - name: Capture simulator screenshot
+        run: |
+          set -e
+          DEVICE=$(xcrun simctl list devices available | grep -E '^[[:space:]]+iPhone [0-9]' | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          echo "Using simulator $DEVICE"
+          xcrun simctl boot "$DEVICE" || true
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl install "$DEVICE" build/Build/Products/Debug-iphonesimulator/HealthPlanExporter.app
+          xcrun simctl launch "$DEVICE" dev.hamzamasood.healthplanexporter
+          sleep 4
+          xcrun simctl io "$DEVICE" screenshot ios-screenshot.png
+
+      - name: Upload screenshot artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-screenshot
+          path: ios-screenshot.png
