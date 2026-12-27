@@ -50,6 +50,8 @@ You need **Xcode** (not only Command Line Tools), an iPhone on iOS 17+, and a fr
 
 The free Personal Team profile expires after 7 days. Re-run from Xcode to reinstall, or use a paid Apple Developer account ($99/year) for a one-year profile.
 
+If Xcode's free Personal Team rejects the `com.apple.developer.healthkit.background-delivery` entitlement, remove that one key from `HealthPlanExporter.entitlements` and rebuild. HealthKit reads and the Shortcut action still work; only the best-effort background refresh is lost.
+
 ## Scheduling
 
 iOS does not let an app run at an exact time in the background. The app uses two mechanisms:

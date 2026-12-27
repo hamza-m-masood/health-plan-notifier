@@ -19,11 +19,12 @@ struct HealthSnapshot {
     let vo2Max: Double?
 
     var hasAnyData: Bool {
-        [
+        let values: [Double?] = [
             sleepTotalHours, restingHeartRate, heartRateVariability, bloodOxygen,
             respiratoryRate, steps, activeCalories, exerciseMinutes,
             walkingRunningKm, vo2Max,
-        ].contains { $0 != nil }
+        ]
+        return values.contains { $0 != nil }
     }
 }
 
@@ -102,6 +103,16 @@ actor HealthExporter {
         async let vo2 = latest(.vo2Max, unit: HKUnit(from: "ml/kg*min"), from: calendar.date(byAdding: .day, value: -30, to: dayStart) ?? dayStart, to: dayEnd)
 
         let sleepResult = try await sleep
+        let restingHRValue = try await restingHR
+        let hrvValue = try await hrv
+        let spo2Value = try await spo2
+        let respiratoryValue = try await respiratory
+        let stepsValue = try await steps
+        let caloriesValue = try await calories
+        let exerciseValue = try await exercise
+        let distanceValue = try await distance
+        let vo2Value = try await vo2
+
         let snapshot = HealthSnapshot(
             day: day,
             sleepTotalHours: sleepResult.total,
@@ -109,15 +120,15 @@ actor HealthExporter {
             sleepREMHours: sleepResult.rem,
             sleepCoreHours: sleepResult.core,
             sleepAwakeHours: sleepResult.awake,
-            restingHeartRate: try await restingHR,
-            heartRateVariability: try await hrv,
-            bloodOxygen: try await spo2.map { $0 * 100 },
-            respiratoryRate: try await respiratory,
-            steps: try await steps,
-            activeCalories: try await calories,
-            exerciseMinutes: try await exercise,
-            walkingRunningKm: try await distance.map { $0 / 1000 },
-            vo2Max: try await vo2
+            restingHeartRate: restingHRValue,
+            heartRateVariability: hrvValue,
+            bloodOxygen: spo2Value.map { $0 * 100 },
+            respiratoryRate: respiratoryValue,
+            steps: stepsValue,
+            activeCalories: caloriesValue,
+            exerciseMinutes: exerciseValue,
+            walkingRunningKm: distanceValue.map { $0 / 1000 },
+            vo2Max: vo2Value
         )
 
         guard snapshot.hasAnyData else {
