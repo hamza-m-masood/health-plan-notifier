@@ -149,8 +149,12 @@ actor FullHealthExporter {
         var step = 0
 
         for group in MetricCatalog.quantityGroups {
-            let partial = try await loadQuantityGroup(group, start: startDay, end: endDay)
-            merge(partial, into: &days)
+            do {
+                let partial = try await loadQuantityGroup(group, start: startDay, end: endDay)
+                merge(partial, into: &days)
+            } catch {
+                // A denied or unavailable data type should not abort the rest of the export.
+            }
             step += 1
             if step % 6 == 0 || step == MetricCatalog.quantityGroups.count {
                 await progress?("Querying metrics \(step)/\(totalSteps)…")
@@ -158,16 +162,21 @@ actor FullHealthExporter {
         }
 
         for group in MetricCatalog.categoryGroups {
-            let partial = try await loadCategoryGroup(group, start: startDay, end: endDay)
-            merge(partial, into: &days)
+            do {
+                let partial = try await loadCategoryGroup(group, start: startDay, end: endDay)
+                merge(partial, into: &days)
+            } catch {
+                // Skip types the user has not granted or that are unavailable.
+            }
             step += 1
             if step % 6 == 0 || step == totalSteps {
                 await progress?("Querying categories \(step)/\(totalSteps)…")
             }
         }
 
-        let workoutDays = try await loadWorkouts(start: startDay, end: endDay)
-        merge(workoutDays, into: &days)
+        if let workoutDays = try? await loadWorkouts(start: startDay, end: endDay) {
+            merge(workoutDays, into: &days)
+        }
         await progress?("Building \(days.count) daily notes…")
         return days.filter { $0.value.hasData }
     }

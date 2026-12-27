@@ -10,7 +10,7 @@ This is the small piece of code behind a scheduled notification: a pre-run scrip
 
 ## iOS app
 
-The `ios/` folder contains a native SwiftUI app, **Health Plan Exporter**. It reads Apple Health and writes daily Markdown notes in the same schema into an Obsidian folder visible in the Files app. It can run from a Shortcuts automation through its **Export Health Data** App Intent. See [`ios/README.md`](ios/README.md) for build and setup instructions. A GitHub Actions workflow builds the app for the iOS Simulator on every push that touches `ios/`.
+The `ios/` folder contains a native SwiftUI app, **Health Plan Exporter**. It reads Apple Health and writes daily Markdown notes in the same schema into an Obsidian folder visible in the Files app — all 131 quantity and 57 category metrics from the Health.md dictionary, plus workout summaries, with a **Full History** backfill from Apple Health's 2014 launch to yesterday. It can run from a Shortcuts automation through its **Export Health Data** App Intent. See [`ios/README.md`](ios/README.md) for build and setup instructions. A GitHub Actions workflow builds the app for the iOS Simulator on every push that touches `ios/`.
 
 ## What it reads
 

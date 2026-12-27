@@ -4,42 +4,36 @@
 
 # Health Plan Exporter (iOS)
 
-A small SwiftUI app that reads Apple Health and writes a daily Markdown note into an Obsidian vault folder that is visible in the Files app. It is the native alternative to a Shortcut when you want more than the subset of health metrics Shortcuts can read.
-
-It is not a byte-for-byte clone of Health.md. It writes the fields used by the training-plan notifier: sleep, resting heart rate, HRV, blood oxygen, respiratory rate, steps, active energy, exercise minutes, walking/running distance and VO₂ max.
+A small SwiftUI app that reads Apple Health and writes daily Markdown notes into an Obsidian vault folder that is visible in the Files app. It covers the full set of standard HealthKit quantity and category metrics in the Health.md data dictionary, plus workout summaries.
 
 Read-only. No account, no server, no analytics.
 
 ## What it writes
 
-One file per day, named `YYYY-MM-DD.md`, in the folder you choose:
+One file per day, named `YYYY-MM-DD.md`, in the folder you choose. The note uses the `healthmd.health_data` schema and includes:
 
-```markdown
----
-schema: healthmd.health_data
-schema_version: 8
-date: 2026-12-26
-type: health-data
-sleep_total_hours: 5.35
-sleep_deep_hours: 1.10
-sleep_rem_hours: 1.42
-sleep_core_hours: 2.65
-sleep_awake_hours: 0.18
-resting_heart_rate: 84
-hrv_ms: 26.2
-blood_oxygen: 95
-respiratory_rate: 15.3
-steps: 6327
-active_calories: 410
-exercise_minutes: 25
-walking_running_km: 3.41
-vo2_max: 29.1
----
-```
+- **131 quantity fields** — activity, heart, sleep-adjacent metrics, body measurements, nutrition, vitamins, minerals, respiratory, mobility, hearing, cycling, and more
+- **57 category fields** — sleep stages, stand hours, mindfulness, symptoms, menstrual/reproductive categories
+- **Workout summaries** — count, minutes, calories, distance, heart rate, power, cadence and running form metrics when HealthKit has them
 
-Activity is the full local calendar day. Sleep is the night leading into that day (18:00 previous day to 12:00), with sleepless stages merged so overlapping sources are not counted twice.
+The fields the training-plan notifier uses keep their original keys: `sleep_total_hours`, `resting_heart_rate`, `hrv_ms`, `blood_oxygen`, `steps`, `exercise_minutes`, `walking_running_km`, `vo2_max`.
 
-The app has no network code. The note stays on the iPhone in the folder you choose.
+The body of each note is grouped by category, so the file is readable in Obsidian without opening the frontmatter.
+
+It is not a byte-for-byte clone of Health.md. It does not export ECG waveforms, clinical records, medications, State of Mind, GPX workout routes, or raw sample-level data. Those need separate HealthKit APIs/entitlements or Apple's [Export All Health Data](https://support.apple.com/en-us/108980) archive.
+
+## Full history
+
+Tap **Export Full History** to backfill from **1 September 2014** (Apple Health's launch) to yesterday. It asks for the full Health permission set first, then:
+
+1. Queries every supported metric type over the entire date range
+2. Writes one note per day that has data
+3. Skips empty days
+4. Overwrites existing daily notes for days with data
+
+This can take several minutes and show progress in the app. Keep the app open until it finishes. A type you have not granted or that is unavailable is skipped rather than aborting the export.
+
+Notes are grouped by the sleep date: sleep is assigned to the morning it ends, and overlapping sleep stages are merged before summing.
 
 ## Build it on your Mac
 
@@ -50,9 +44,9 @@ You need **Xcode** (not only Command Line Tools), an iPhone on iOS 17+, and a fr
 3. Connect your iPhone, trust the Mac on the phone, select the iPhone as the run destination, and press **Run**.
 4. On the iPhone, if prompted, trust the developer certificate: **Settings → General → VPN & Device Management**.
 5. Open the app:
-   - **Choose health-data folder** → pick the vault's `health-data` folder in Files. This is the folder the app will write into.
-   - **Request Health access** → allow the Health categories.
-   - Tap **Export Yesterday Now** and check that `health-data/YYYY-MM-DD.md` appears in Obsidian.
+   - **Choose health-data folder** → pick the vault's `health-data` folder in Files.
+   - **Request Health access** → allow the Health categories (the sheet is large; use **Turn On All** if offered).
+   - Tap **Export Yesterday Now** for one day, or **Export Full History** for the backfill.
 
 The free Personal Team profile expires after 7 days. Re-run from Xcode to reinstall, or use a paid Apple Developer account ($99/year) for a one-year profile.
 
@@ -69,7 +63,7 @@ The app also exports on open if **Export when I open the app** is on. Run the ap
 
 ## Permissions
 
-- HealthKit read access for sleep, resting heart rate, HRV, blood oxygen, respiratory rate, steps, active energy, exercise minutes, walking/running distance and VO₂ max.
+- HealthKit read access for all quantity and category types listed in `MetricCatalog.swift`, plus workouts.
 - The folder bookmark is stored in `UserDefaults`; the folder is accessed through a security-scoped bookmark from the Files picker.
 
 HealthKit does not reveal whether read access was denied. If a metric is missing, check **Settings → Health → Data Access & Devices → Health Plan Exporter**.
@@ -83,9 +77,11 @@ ios/
   HealthPlanExporter/
     HealthPlanExporterApp.swift     # @main + AppDelegate
     AppDelegate.swift               # BGAppRefreshTask registration
-    AppModel.swift                  # UI state and export flow
+    AppModel.swift                  # UI state, daily export and full-history backfill
     ContentView.swift               # one-screen SwiftUI UI
-    HealthExporter.swift            # HealthKit queries + Markdown renderer
+    FullHealthExporter.swift        # all-metric HealthKit queries + history loader
+    MetricCatalog.swift             # 131 quantity + 57 category + 14 workout fields
+    HealthUnits.swift               # HealthKit unit mapping
     ExportFolderStore.swift         # security-scoped folder bookmark
     ExportHealthIntent.swift        # Shortcuts / App Intents action
     HealthPlanExporter.entitlements # HealthKit
