@@ -52,7 +52,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
                 let folder = try ExportFolderStore.resolve()
                 defer { folder.stopAccessingSecurityScopedResource() }
                 let day = Calendar.current.date(byAdding: .day, value: -1, to: Date()) ?? Date()
-                _ = try await HealthExporter.shared.export(day: day, folder: folder)
+                _ = try await FullHealthExporter.shared.export(day: day, folder: folder)
                 task.setTaskCompleted(success: true)
             } catch {
                 task.setTaskCompleted(success: false)

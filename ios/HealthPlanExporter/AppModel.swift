@@ -10,9 +10,11 @@ final class AppModel: ObservableObject {
     }
     @Published var isRequesting = false
     @Published var isExporting = false
+    @Published var isExportingHistory = false
+    @Published var historyProgress: String?
     @Published var statusMessage: String?
     @Published var statusError: String?
-    @Published var lastOutcome: ExportOutcome?
+    @Published var lastOutcome: FullExportOutcome?
 
     private let healthRequestedKey = "healthRequested"
 
@@ -27,10 +29,11 @@ final class AppModel: ObservableObject {
     }
 
     var hasFolder: Bool { folderName != nil }
+    var isBusy: Bool { isExporting || isExportingHistory }
 
     func onAppear() {
         AppDelegate.scheduleNextRefresh()
-        guard autoExportOnOpen, healthRequested, hasFolder, !isExporting else { return }
+        guard autoExportOnOpen, healthRequested, hasFolder, !isBusy else { return }
         Task { await exportYesterday(showErrors: false) }
     }
 
@@ -59,7 +62,7 @@ final class AppModel: ObservableObject {
         defer { isRequesting = false }
 
         do {
-            try await HealthExporter.shared.requestAuthorization()
+            try await FullHealthExporter.shared.requestAuthorization()
             healthRequested = true
             UserDefaults.standard.set(true, forKey: healthRequestedKey)
             statusError = nil
@@ -73,22 +76,49 @@ final class AppModel: ObservableObject {
     }
 
     func exportYesterday(showErrors: Bool = true) async {
-        guard !isExporting else { return }
+        guard !isBusy else { return }
         isExporting = true
         defer { isExporting = false }
 
         do {
+            try await FullHealthExporter.shared.requestAuthorization()
             let folder = try ExportFolderStore.resolve()
             defer { folder.stopAccessingSecurityScopedResource() }
 
             let day = Calendar.current.date(byAdding: .day, value: -1, to: Date()) ?? Date()
-            let outcome = try await HealthExporter.shared.export(day: day, folder: folder)
+            let outcome = try await FullHealthExporter.shared.export(day: day, folder: folder)
             lastOutcome = outcome
             statusError = nil
             statusMessage = "Saved \(outcome.filename) — \(outcome.summary)"
             AppDelegate.scheduleNextRefresh()
         } catch {
             statusError = showErrors ? error.localizedDescription : nil
+        }
+    }
+
+    func exportFullHistory() async {
+        guard !isBusy else { return }
+        isExportingHistory = true
+        historyProgress = "Requesting Health access…"
+        defer {
+            isExportingHistory = false
+            historyProgress = nil
+        }
+
+        do {
+            try await FullHealthExporter.shared.requestAuthorization()
+            let folder = try ExportFolderStore.resolve()
+            defer { folder.stopAccessingSecurityScopedResource() }
+
+            let outcome = try await FullHealthExporter.shared.exportHistory(folder: folder) { [weak self] message in
+                await MainActor.run {
+                    self?.historyProgress = message
+                }
+            }
+            statusError = nil
+            statusMessage = "Full history: \(outcome.dayCount) daily notes, \(FullMarkdownRenderer.dateString(outcome.startDate)) – \(FullMarkdownRenderer.dateString(outcome.endDate))."
+        } catch {
+            statusError = error.localizedDescription
         }
     }
 }

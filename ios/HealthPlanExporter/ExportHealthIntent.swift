@@ -14,7 +14,7 @@ struct ExportHealthIntent: AppIntent {
             defer { folder.stopAccessingSecurityScopedResource() }
 
             let day = Calendar.current.date(byAdding: .day, value: -1, to: Date()) ?? Date()
-            let outcome = try await HealthExporter.shared.export(day: day, folder: folder)
+            let outcome = try await FullHealthExporter.shared.export(day: day, folder: folder)
             return .result(dialog: "Exported \(outcome.filename) — \(outcome.summary)")
         } catch {
             return .result(dialog: "Export failed: \(error.localizedDescription)")

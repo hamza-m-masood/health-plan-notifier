@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 struct ContentView: View {
     @EnvironmentObject private var model: AppModel
     @State private var showFolderPicker = false
+    @State private var showHistoryConfirm = false
 
     private let accent = Color(red: 0.48, green: 0.22, blue: 0.82)
 
@@ -29,6 +30,14 @@ struct ContentView: View {
                 allowsMultipleSelection: false
             ) { result in
                 model.handleFolderSelection(result)
+            }
+            .alert("Export full history?", isPresented: $showHistoryConfirm) {
+                Button("Export Full History") {
+                    Task { await model.exportFullHistory() }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Reads every supported Health metric from 2014 to yesterday and writes one note per day into the selected folder. This can take several minutes and overwrites daily notes for days with data.")
             }
         }
         .task { model.onAppear() }
@@ -172,7 +181,30 @@ struct ContentView: View {
             .buttonStyle(.borderedProminent)
             .tint(accent)
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .disabled(model.isExporting)
+            .disabled(model.isBusy)
+
+            Button {
+                showHistoryConfirm = true
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "clock.arrow.circlepath")
+                    Text("Export Full History")
+                        .font(.subheadline.weight(.semibold))
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+            }
+            .buttonStyle(.bordered)
+            .tint(accent)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .disabled(model.isBusy)
+
+            if let progress = model.historyProgress {
+                Label(progress, systemImage: "clock.arrow.circlepath")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
             if let error = model.statusError {
                 Label(error, systemImage: "exclamationmark.triangle.fill")
@@ -186,7 +218,7 @@ struct ContentView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            Text("Creates `YYYY-MM-DD.md` in the folder you picked. Sleep is the night leading into that day; activity is the full calendar day.")
+            Text("Creates `YYYY-MM-DD.md` in the folder you picked. Full history reads every supported metric from 2014 to yesterday — one note per day. It can take a few minutes.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
