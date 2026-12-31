@@ -128,16 +128,51 @@ def gh_get(url: str):
         return json.loads(resp.read().decode("utf-8"))
 
 
-def list_contents(path: str) -> list[dict]:
-    suffix = f"/{path}" if path else ""
-    url = f"{API}/repos/{REPO}/contents{suffix}?ref=main"
-    try:
-        data = gh_get(url)
-    except urllib.error.HTTPError as exc:
-        if exc.code == 404:
-            return []
-        raise
-    return data if isinstance(data, list) else []
+def list_tree_paths() -> list[str]:
+    """Full recursive file list via the Git Trees API.
+
+    The contents API silently caps directory listings at 1,000 entries, which
+    for a multi-year health-data folder returns only the OLDEST files (e.g.
+    2017) and makes the latest note look years stale. The trees endpoint
+    returns the whole repo (raise if truncated so we fall back to probing).
+    """
+    tree = gh_get(f"{API}/repos/{REPO}/git/trees/main?recursive=1")
+    if tree.get("truncated"):
+        raise RuntimeError("Git tree response is truncated")
+    return [e.get("path", "") for e in tree.get("tree", []) if e.get("type") == "blob"]
+
+
+def candidate_paths() -> dict[str, str]:
+    """Map ISO date -> repo path for health notes, preferring data_paths order."""
+    folders = [str(f).strip("/") for f in DATA_PATHS]
+    candidates: dict[str, str] = {}
+    for path in list_tree_paths():
+        folder, _, name = path.rpartition("/")
+        if folder not in folders:
+            continue
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}\.md", name) and name[:-3] <= TODAY.isoformat():
+            if name[:-3] not in candidates or folder == folders[0]:
+                candidates[name[:-3]] = path
+    return candidates
+
+
+def probe_recent_candidates(days: int = 14) -> dict[str, str]:
+    """Fallback: probe the last N dates directly (no directory listings)."""
+    candidates: dict[str, str] = {}
+    for offset in range(days):
+        iso = (TODAY - timedelta(days=offset)).isoformat()
+        for folder in (str(f).strip("/") for f in DATA_PATHS):
+            path = f"{folder}/{iso}.md" if folder else f"{iso}.md"
+            try:
+                data = gh_get(f"{API}/repos/{REPO}/contents/{path}?ref=main")
+            except urllib.error.HTTPError as exc:
+                if exc.code == 404:
+                    continue
+                raise
+            if isinstance(data, dict) and data.get("path"):
+                candidates[iso] = data["path"]
+                break
+    return candidates
 
 
 def fetch_text(path: str) -> str:
@@ -170,36 +205,58 @@ def as_float(record: dict[str, str], key: str) -> float | None:
         return None
 
 
+def looks_partial(rec: dict[str, str]) -> bool:
+    """Heuristic for a mid-day snapshot (e.g. 6 steps, 1.5h sleep): the vault
+    wrote the note before the day finished. Such a day is not a valid
+    'latest complete day' and must not drive the readiness call."""
+    steps = as_float(rec, "steps")
+    sleep = as_float(rec, "sleep_total_hours")
+    if steps is not None and steps < 100:
+        return True
+    if sleep is not None and sleep < 2.0 and steps is not None and steps < 1000:
+        return True
+    return False
+
+
 def mean(values: list[float]) -> float | None:
     return round(statistics.mean(values), 1) if values else None
 
 
-def load_health() -> tuple[dict[str, dict[str, str]], str | None, str | None]:
-    """Return records keyed by ISO date, latest complete date, and any error."""
+def load_health() -> tuple[dict[str, dict[str, str]], str | None, str | None, list[str]]:
+    """Return records keyed by ISO date, latest complete date, error, skipped partial dates."""
     if CONFIG_ERROR:
-        return {}, None, CONFIG_ERROR
+        return {}, None, CONFIG_ERROR, []
     if not TOKEN:
-        return {}, None, "GITHUB_TOKEN / GITHUB_PERSONAL_ACCESS_TOKEN is not set"
-    candidates: dict[str, str] = {}
+        return {}, None, "GITHUB_TOKEN / GITHUB_PERSONAL_ACCESS_TOKEN is not set", []
     try:
-        for folder in DATA_PATHS:
-            for entry in list_contents(str(folder)):
-                name = entry.get("name", "")
-                if re.fullmatch(r"\d{4}-\d{2}-\d{2}\.md", name) and name[:-3] <= TODAY.isoformat():
-                    candidates[name[:-3]] = entry.get("path", name)
+        try:
+            candidates = candidate_paths()
+        except Exception:
+            candidates = {}
+        if not candidates:
+            candidates = probe_recent_candidates()
         records: dict[str, dict[str, str]] = {}
-        for iso_date in sorted(candidates)[-8:]:
+        for iso_date in sorted(candidates)[-10:]:
             text = fetch_text(candidates[iso_date])
             if "schema: healthmd.health_data" not in text:
                 continue
             fm = parse_frontmatter(text)
             if fm:
                 records[iso_date] = fm
-        complete_dates = [d for d in records if d < TODAY.isoformat()]
-        latest = max(complete_dates) if complete_dates else (max(records) if records else None)
-        return records, latest, None
+        complete_dates = sorted((d for d in records if d < TODAY.isoformat()), reverse=True)
+        latest = None
+        skipped_partial: list[str] = []
+        for d in complete_dates:
+            if looks_partial(records[d]) and len(complete_dates) > 1 and d != complete_dates[-1]:
+                skipped_partial.append(d)
+                continue
+            latest = d
+            break
+        if latest is None:
+            latest = complete_dates[0] if complete_dates else (max(records) if records else None)
+        return records, latest, None, skipped_partial
     except Exception as exc:  # network/API failure should still yield a usable JSON object
-        return {}, None, f"{type(exc).__name__}: {exc}"
+        return {}, None, f"{type(exc).__name__}: {exc}", []
 
 
 def plan_for(day: date) -> dict[str, object]:
@@ -265,7 +322,7 @@ def adjustment_for(plan_type: str, readiness: str) -> str:
 
 
 def main() -> None:
-    records, latest_date, error = load_health()
+    records, latest_date, error, skipped_partial = load_health()
     plan = plan_for(TODAY)
     payload: dict[str, object] = {
         "today": TODAY.isoformat(),
@@ -307,7 +364,7 @@ def main() -> None:
     if health["sleep_h"] is not None:
         total_min = int(round(health["sleep_h"] * 60))
         health["sleep_text"] = f"{total_min // 60}h {total_min % 60:02d}m"
-    window = sorted(records)[-7:]
+    window = [d for d in sorted(records) if not looks_partial(records[d])][-7:]
     baseline = {
         "sleep_h": mean([v for d in window if (v := as_float(records[d], "sleep_total_hours")) is not None]),
         "resting_hr": mean([v for d in window if (v := as_float(records[d], "resting_heart_rate")) is not None]),
@@ -344,6 +401,9 @@ def main() -> None:
         payload["data_note"] = "Latest health note is from yesterday."
     elif health["age_days"] == 0:
         payload["data_note"] = "Latest health note is from today (may be partial)."
+    if skipped_partial:
+        note = f"Skipped partial note ({', '.join(skipped_partial)})."
+        payload["data_note"] = f"{payload['data_note']} {note}" if payload.get("data_note") else note
     payload["health"] = health
     payload["baseline"] = baseline
     payload["readiness"] = readiness
