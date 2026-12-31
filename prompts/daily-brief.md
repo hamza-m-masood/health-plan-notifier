@@ -6,7 +6,7 @@ Write five short lines of plain text, no markdown, no bullets, no headings, unde
 
 1. `Morning — <weekday> <d MMM> · <plan.week>`
 2. `Today: <plan.session>`
-3. If health exists: `Last night: <sleep_text> sleep · resting HR <resting_hr> · HRV <hrv_ms> ms`. If `health.date` is not yesterday, use `Latest health (<date>):` instead of `Last night:`. Omit missing values.
+3. If health exists: `Last night: <sleep_text> sleep · resting HR <resting_hr> · HRV <hrv_ms> ms`. If `health.date` is not yesterday, use `Latest health (<date>):` instead of `Last night:` — and when `vault.stale` is true write it as `Latest health (<date>, vault last synced <vault.last_commit_date>):`. Omit missing values.
 4. `<adjustment>` — copy it verbatim.
 5. `Skip if unwell or if your clinician has advised against exercise.`
 
