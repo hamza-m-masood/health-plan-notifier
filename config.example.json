@@ -2,5 +2,6 @@
   "repo": "OWNER/YOUR-PRIVATE-HEALTH-REPO",
   "data_paths": ["health-data", ""],
   "timezone": "UTC",
-  "week0_start": "2027-01-04"
+  "week0_start": "2027-01-04",
+  "vault_cache": ""
 }
