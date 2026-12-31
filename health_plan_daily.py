@@ -22,7 +22,9 @@ import base64
 import json
 import os
 import re
+import shutil
 import statistics
+import subprocess
 import urllib.error
 import urllib.request
 from datetime import date, datetime, timedelta
@@ -35,6 +37,7 @@ DEFAULT_CONFIG = {
     "data_paths": ["health-data", ""],
     "timezone": "UTC",
     "week0_start": "2027-01-04",
+    "vault_cache": "",
 }
 
 # Conservative 12-week run/walk plan (main set after a 5-minute walk warm-up).
@@ -95,6 +98,11 @@ def load_config() -> tuple[dict, str | None]:
     except Exception:
         error = error or "Config timezone must be an IANA zone, e.g. Europe/London."
         config["_tz"] = ZoneInfo("UTC")
+    config["_vault_cache"] = Path(
+        os.environ.get("HEALTH_PLAN_VAULT_DIR")
+        or str(config.get("vault_cache") or "")
+        or str(Path.home() / ".cache" / "health-plan-vault")
+    ).expanduser()
     config["_error"] = error
     return config, error
 
@@ -126,6 +134,87 @@ def gh_get(url: str):
     req = urllib.request.Request(url, headers=HEADERS)
     with urllib.request.urlopen(req, timeout=20) as resp:
         return json.loads(resp.read().decode("utf-8"))
+
+
+def _redact(text: str) -> str:
+    return text.replace(TOKEN, "***") if TOKEN else text
+
+
+def _git(args: list[str], timeout: int = 180) -> subprocess.CompletedProcess:
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_ASKPASS="echo")
+    return subprocess.run(["git", *args], capture_output=True, text=True, timeout=timeout, env=env)
+
+
+def sync_vault() -> tuple[Path | None, dict]:
+    """Sync the vault mirror to origin/main BEFORE reading health notes.
+
+    The Obsidian vault repo is the source of truth and receives autocommits from
+    Hamza's iPhone/Mac. Every run fast-forwards a local mirror of `main` (and
+    reports the vault's HEAD commit) so the notification is built from the
+    vault as last synced, never from an old copy.
+    """
+    info: dict[str, object] = {"synced": False}
+    if not REPO or not TOKEN:
+        info["error"] = "repo or token missing"
+        return None, info
+    if not shutil.which("git"):
+        info["error"] = "git is not installed"
+        return None, info
+    dest = CONFIG["_vault_cache"]
+    url = f"https://x-access-token:{TOKEN}@github.com/{REPO}.git"
+    plain = f"https://github.com/{REPO}.git"
+    try:
+        if not (dest / ".git").is_dir():
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            proc = _git(["clone", "--depth", "1", "--single-branch", "--branch", "main", url, str(dest)])
+            if proc.returncode == 0:
+                _git(["-C", str(dest), "remote", "set-url", "origin", plain])  # never persist the token
+        else:
+            proc = _git(["-C", str(dest), "fetch", "--depth", "1", url, "main"])
+            if proc.returncode == 0:
+                proc = _git(["-C", str(dest), "reset", "--hard", "FETCH_HEAD"])
+        if proc.returncode != 0:
+            info["error"] = _redact((proc.stderr or proc.stdout).strip() or "git failed")[:300]
+            return None, info
+        head = _git(["-C", str(dest), "log", "-1", "--format=%H%n%cI"])
+        lines = head.stdout.strip().splitlines()
+        committed_at = lines[1] if len(lines) > 1 else None
+        info.update(
+            {
+                "synced": True,
+                "head": lines[0][:10] if lines else None,
+                "committed_at": committed_at,
+                "last_commit_date": committed_at[:10] if committed_at else None,
+            }
+        )
+        if committed_at:
+            try:
+                commit_day = date.fromisoformat(committed_at[:10])
+                info["stale"] = (TODAY - commit_day).days > 2
+            except ValueError:
+                pass
+        return dest, info
+    except Exception as exc:
+        info["error"] = _redact(f"{type(exc).__name__}: {exc}")[:300]
+        return None, info
+
+
+def local_candidates(vault: Path) -> dict[str, str]:
+    """Map ISO date -> local note path from the synced vault mirror."""
+    folders = [str(f).strip("/") for f in DATA_PATHS]
+    candidates: dict[str, str] = {}
+    for folder in folders:
+        base = vault / folder if folder else vault
+        if not base.is_dir():
+            continue
+        for entry in sorted(base.glob("????-??-??.md")):
+            name = entry.name
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}\.md", name):
+                continue
+            iso = name[:-3]
+            if iso <= TODAY.isoformat() and iso not in candidates:
+                candidates[iso] = str(entry)
+    return candidates
 
 
 def list_tree_paths() -> list[str]:
@@ -222,22 +311,31 @@ def mean(values: list[float]) -> float | None:
     return round(statistics.mean(values), 1) if values else None
 
 
-def load_health() -> tuple[dict[str, dict[str, str]], str | None, str | None, list[str]]:
-    """Return records keyed by ISO date, latest complete date, error, skipped partial dates."""
+def load_health() -> tuple[dict[str, dict[str, str]], str | None, str | None, list[str], dict]:
+    """Return records, latest complete date, error, skipped partial dates, vault sync info."""
     if CONFIG_ERROR:
-        return {}, None, CONFIG_ERROR, []
+        return {}, None, CONFIG_ERROR, [], {"synced": False, "error": "config error"}
     if not TOKEN:
-        return {}, None, "GITHUB_TOKEN / GITHUB_PERSONAL_ACCESS_TOKEN is not set", []
+        return {}, None, "GITHUB_TOKEN / GITHUB_PERSONAL_ACCESS_TOKEN is not set", [], {"synced": False}
+    vault_info: dict = {"synced": False}
     try:
-        try:
-            candidates = candidate_paths()
-        except Exception:
-            candidates = {}
+        vault_dir, vault_info = sync_vault()  # always sync the vault before reading notes
+        records: dict[str, dict[str, str]] = {}
+        candidates: dict[str, str] = {}
+        if vault_dir is not None:
+            candidates = local_candidates(vault_dir)
+        if not candidates:
+            try:
+                candidates = candidate_paths()
+            except Exception:
+                candidates = {}
         if not candidates:
             candidates = probe_recent_candidates()
-        records: dict[str, dict[str, str]] = {}
         for iso_date in sorted(candidates)[-10:]:
-            text = fetch_text(candidates[iso_date])
+            if vault_dir is not None and iso_date in candidates and str(candidates[iso_date]).startswith(str(vault_dir)):
+                text = Path(candidates[iso_date]).read_text(encoding="utf-8", errors="replace")
+            else:
+                text = fetch_text(candidates[iso_date])
             if "schema: healthmd.health_data" not in text:
                 continue
             fm = parse_frontmatter(text)
@@ -254,9 +352,12 @@ def load_health() -> tuple[dict[str, dict[str, str]], str | None, str | None, li
             break
         if latest is None:
             latest = complete_dates[0] if complete_dates else (max(records) if records else None)
-        return records, latest, None, skipped_partial
+        if latest:
+            vault_info["newest_note"] = latest
+            vault_info["newest_note_age_days"] = (TODAY - date.fromisoformat(latest)).days
+        return records, latest, None, skipped_partial, vault_info
     except Exception as exc:  # network/API failure should still yield a usable JSON object
-        return {}, None, f"{type(exc).__name__}: {exc}", []
+        return {}, None, _redact(f"{type(exc).__name__}: {exc}"), [], vault_info
 
 
 def plan_for(day: date) -> dict[str, object]:
@@ -322,7 +423,7 @@ def adjustment_for(plan_type: str, readiness: str) -> str:
 
 
 def main() -> None:
-    records, latest_date, error, skipped_partial = load_health()
+    records, latest_date, error, skipped_partial, vault_info = load_health()
     plan = plan_for(TODAY)
     payload: dict[str, object] = {
         "today": TODAY.isoformat(),
@@ -333,6 +434,7 @@ def main() -> None:
         "readiness": "unknown",
         "flags": [],
         "data_note": None,
+        "vault": vault_info,
         "error": error,
         "adjustment": adjustment_for(str(plan.get("type")), "unknown"),
     }
@@ -401,6 +503,9 @@ def main() -> None:
         payload["data_note"] = "Latest health note is from yesterday."
     elif health["age_days"] == 0:
         payload["data_note"] = "Latest health note is from today (may be partial)."
+    if vault_info.get("synced") and vault_info.get("stale"):
+        vnote = f"Vault last synced {vault_info.get('last_commit_date')}."
+        payload["data_note"] = f"{payload['data_note']} {vnote}" if payload.get("data_note") else vnote
     if skipped_partial:
         note = f"Skipped partial note ({', '.join(skipped_partial)})."
         payload["data_note"] = f"{payload['data_note']} {note}" if payload.get("data_note") else note
