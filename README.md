@@ -89,6 +89,8 @@ python3 health_plan_daily.py
 
 `prompts/daily-brief.md` is the five-line formatting prompt used for the notification. The script reads `health-data/` and falls back to the repo root, so it works with the app's output.
 
+On every run it first syncs a shallow git mirror of the vault repo to `origin/main` (default `~/.cache/health-plan-vault`; override with `vault_cache` or `HEALTH_PLAN_VAULT_DIR`) and reads the notes from that mirror, so any vault commit that has reached GitHub is picked up before the notification is built. The JSON `vault` block reports the vault's HEAD commit and whether it is `stale` (no commit for more than 2 days) — health notes only refresh when the iPhone/Mac Obsidian vault pushes new autocommits.
+
 ## Privacy
 
 - No health data, Apple ID, team ID, or tokens are in this repository.
